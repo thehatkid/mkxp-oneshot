@@ -191,6 +191,7 @@ typedef GTypeClass *(*GTYPECHECKCLASSCAST)(GTypeClass *g_class, GType is_a_type)
 
 /* Gio prototypes */
 typedef GSettings *(*GSETTINGSNEWPROC)(const gchar *schema_id);
+typedef void *(*GSETTINGSSYNCPROC)(void);
 typedef GSettingsSchemaSource *(*GSETTINGSSCHEMASOURCEGETDEFAULTPROC)(void);
 typedef GSettingsSchema *(*GSETTINGSSCHEMASOURCELOOKUPPROC)(GSettingsSchemaSource *source, const gchar *schema_id, gboolean recursive);
 typedef gchar *(*GSETTINGSGETSTRINGPROC)(GSettings *settings, const gchar *key);
@@ -233,6 +234,7 @@ typedef gboolean (*GDKMONITORISPRIMARYPROC)(GdkMonitor *monitor);
 
 #define DYN_GIO_FUNCS \
 	GNOME_FUNC(g_settings_new, GSETTINGSNEWPROC) \
+	GNOME_FUNC(g_settings_sync, GSETTINGSSYNCPROC) \
 	GNOME_FUNC(g_settings_schema_source_get_default, GSETTINGSSCHEMASOURCEGETDEFAULTPROC) \
 	GNOME_FUNC(g_settings_schema_source_lookup, GSETTINGSSCHEMASOURCELOOKUPPROC) \
 	GNOME_FUNC(g_settings_get_string, GSETTINGSGETSTRINGPROC) \

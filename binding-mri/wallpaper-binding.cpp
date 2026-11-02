@@ -479,6 +479,7 @@ RB_METHOD(wallpaperReset)
 			dynGio.g_settings_set_string(bgsetting, "picture-options", defPictureOptions.c_str());
 			dynGio.g_settings_set_string(bgsetting, "primary-color", defPrimaryColor.c_str());
 			dynGio.g_settings_set_string(bgsetting, "color-shading-type", defColorShading.c_str());
+			dynGio.g_settings_sync();
 		} else if (desktop == "xfce") {
 			for (std::size_t i = 0; i < monitorNames.size(); i++)
 			{
