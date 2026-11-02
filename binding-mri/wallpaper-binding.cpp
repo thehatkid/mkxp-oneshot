@@ -11,6 +11,8 @@
 #include "config.h"
 #include "oneshot.h"
 #include "debugwriter.h"
+#include "xdg-user-dirs.h"
+#include "SDL_stdinc.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -249,7 +251,9 @@
 				desktop = "kde_error";
 			}
 		}
-		fallbackPath = std::string(getenv("HOME")) + "/Desktop/ONESHOT_hint.png";
+		XdgUserDirs userDirs;
+		std::string xdgFallback = std::string(SDL_getenv("HOME")) + "/Desktop";
+		fallbackPath = userDirs.get("DESKTOP", xdgFallback) + "/ONESHOT_hint.png";
 	}
 #endif
 

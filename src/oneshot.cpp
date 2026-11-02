@@ -24,7 +24,7 @@
 #ifdef __linux__
 #define OS_LINUX
 #include "gnome-fun.h"
-#include "xdg-user-dir-lookup.h"
+#include "xdg-user-dirs.h"
 #elif defined(__APPLE__)
 #define OS_OSX
 #include <dispatch/dispatch.h>
@@ -273,7 +273,9 @@ Oneshot::Oneshot(RGSSThreadData &threadData) : threadData(threadData)
 	p->gamePath = path.c_str();
 	p->journal = "_______.app";
 #else
-	char *path = xdg_user_dir_lookup("DOCUMENTS");
+	XdgUserDirs userDirs;
+	std::string xdgFallback = std::string(SDL_getenv("HOME")) + "/Documents";
+	std::string path = userDirs.get("DOCUMENTS", xdgFallback);
 	p->docsPath = path;
 	p->gamePath = path;
 	p->journal = "_______";

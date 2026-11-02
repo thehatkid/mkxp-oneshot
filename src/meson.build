@@ -86,7 +86,7 @@ if host_system == 'linux'
     src_files += files(
         'gnome-fun.cpp',
         'xfconf-fun.cpp',
-        'xdg-user-dir-lookup.c'
+        'xdg-user-dirs.cpp'
     )
 endif
 
