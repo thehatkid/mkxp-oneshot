@@ -3,6 +3,17 @@ mri_libname = get_option('mri_libname')
 mri_libpath = get_option('mri_libpath')
 mri_includes = get_option('mri_includes')
 
+if host_system == 'windows'
+    # Resolve the problem when mkxp starts using exported functions from Ruby
+    # which mixs up with base UCRT / MSVCRT library, causing crash on launch.
+    # Ensure the linker to find symbols in base library before Ruby's ones.
+    if cc.get_define('_UCRT') == ''
+        mkxp_ldflags += '-lucrt'
+    else
+        mkxp_ldflags += '-lmsvcrt'
+    endif
+endif
+
 if mri_libpath == '' and mri_includes == []
     if mri_version.version_compare('>=3.0') and cxx.get_id() == 'clang'
         mkxp_cflags += '-fdeclspec'
