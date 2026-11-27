@@ -1,18 +1,17 @@
 #include <cstdio>
 #include <iostream>
 #include <fstream>
+#include <iomanip>
 #include <vector>
 #include <map>
 
-#include "etc.h"
-#include "sharedstate.h"
-#include "binding-util.h"
-#include "binding-types.h"
-#include "config.h"
-#include "oneshot.h"
+#include <SDL_stdinc.h>
+
 #include "debugwriter.h"
+#include "binding-util.h"
+#include "sharedstate.h"
+#include "oneshot.h"
 #include "xdg-user-dirs.h"
-#include "SDL_stdinc.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -60,6 +59,7 @@
 		static std::vector<bool> defColorExists;
 		static std::vector<XfceRGBA> defXfColors;
 		// KDE settings
+		static GDBusConnection *dbusConn = nullptr;
 		static std::map<std::string, std::string> defPlugins, defPictures, defColors, defModes;
 		static std::map<std::string, bool> defBlurs;
 		// Fallback settings
@@ -185,70 +185,84 @@
 				dynGlib.g_error_free(xferror);
 			}
 		} else if (desktop == "kde") {
-			std::ifstream configFile;
-			configFile.open(std::string(getenv("HOME")) + "/.config/plasma-org.kde.plasma.desktop-appletsrc", std::ios::in);
-			if (configFile.is_open()) {
-				std::string line;
-				std::vector<std::string> sections;
-				std::size_t undefined = 999999999;
-				bool readPlugin = false, readOther = false;
-				std::string containment;
-				while (getline(configFile, line)) {
-					std::size_t index = undefined, lastIndex = undefined;
-					if (line.size() == 0) {
-						readPlugin = false;
-						readOther = false;
-					} else if (readPlugin) {
-						index = line.find('=');
-						if (line.substr(0, index) == "wallpaperplugin") {
-							defPlugins[containment] = line.substr(index + 1);
-						}
-					} else if (readOther) {
-						index = line.find('=');
-						std::string key = line.substr(0, index);
-						std::string val = line.substr(index + 1);
-						if (key == "Image") {
-							defPictures[containment] = val;
-						} else if (key == "Color") {
-							defColors[containment] = val;
-						} else if (key == "FillMode") {
-							defModes[containment] = val;
-						} else if (key == "Blur") {
-							defBlurs[containment] = (val == "true");
-						}
-					} else if (line.at(0) == '[') {
-						sections.clear();
-						while (true) {
-							index = line.find(lastIndex == undefined ? '[' : ']', index == undefined ? 0 : index);
-							if (index == std::string::npos) {
-								break;
+			GError *gErr = nullptr;
+			dbusConn = dynGio.g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &gErr);
+			if (!dbusConn) {
+				Debug() << "Could not connect to session D-Bus:" << gErr->message;
+				dynGlib.g_error_free(gErr);
+				desktop = "kde_error";
+			} else {
+				std::string config;
+				const char *configHome = SDL_getenv("XDG_CONFIG_HOME");
+				if (configHome && configHome[0] != '\0')
+					config = std::string(configHome) + "/plasma-org.kde.plasma.desktop-appletsrc";
+				else
+					config = std::string(SDL_getenv("HOME")) + "/.config/plasma-org.kde.plasma.desktop-appletsrc";
+				std::ifstream configFile;
+				configFile.open(config);
+				if (configFile.is_open()) {
+					std::string line;
+					std::vector<std::string> sections;
+					std::size_t undefined = 999999999;
+					bool readPlugin = false, readOther = false;
+					std::string containment;
+					while (getline(configFile, line)) {
+						std::size_t index = undefined, lastIndex = undefined;
+						if (line.size() == 0) {
+							readPlugin = false;
+							readOther = false;
+						} else if (readPlugin) {
+							index = line.find('=');
+							if (line.substr(0, index) == "wallpaperplugin") {
+								defPlugins[containment] = line.substr(index + 1);
 							}
-							if (lastIndex == undefined) {
-								lastIndex = index;
-							} else {
-								sections.push_back(line.substr(lastIndex + 1, index - lastIndex - 1));
-								lastIndex = undefined;
+						} else if (readOther) {
+							index = line.find('=');
+							std::string key = line.substr(0, index);
+							std::string val = line.substr(index + 1);
+							if (key == "Image") {
+								defPictures[containment] = val;
+							} else if (key == "Color") {
+								defColors[containment] = val;
+							} else if (key == "FillMode") {
+								defModes[containment] = val;
+							} else if (key == "Blur") {
+								defBlurs[containment] = (val == "true");
 							}
-						}
-						if (sections.size() == 2 && sections[0] == "Containments") {
-							readPlugin = true;
-							containment = sections[1];
-						} else if (
-							sections.size() == 5 &&
-							sections[0] == "Containments" &&
-							sections[2] == "Wallpaper" &&
-							sections[3] == "org.kde.image" &&
-							sections[4] == "General"
-						) {
-							readOther = true;
-							containment = sections[1];
+						} else if (line.at(0) == '[') {
+							sections.clear();
+							while (true) {
+								index = line.find(lastIndex == undefined ? '[' : ']', index == undefined ? 0 : index);
+								if (index == std::string::npos) {
+									break;
+								}
+								if (lastIndex == undefined) {
+									lastIndex = index;
+								} else {
+									sections.push_back(line.substr(lastIndex + 1, index - lastIndex - 1));
+									lastIndex = undefined;
+								}
+							}
+							if (sections.size() == 2 && sections[0] == "Containments") {
+								readPlugin = true;
+								containment = sections[1];
+							} else if (
+								sections.size() == 5 &&
+								sections[0] == "Containments" &&
+								sections[2] == "Wallpaper" &&
+								sections[3] == "org.kde.image" &&
+								sections[4] == "General"
+							) {
+								readOther = true;
+								containment = sections[1];
+							}
 						}
 					}
+					configFile.close();
+				} else {
+					Debug() << "FATAL: Cannot find desktop configuration!";
+					desktop = "kde_error";
 				}
-				configFile.close();
-			} else {
-				Debug() << "FATAL: Cannot find desktop configuration!";
-				desktop = "kde_error";
 			}
 		}
 		XdgUserDirs userDirs;
@@ -402,30 +416,42 @@ end:
 				);
 			}
 		} else if (desktop == "kde") {
-			std::stringstream command;
+			std::stringstream script;
 			std::string concatPath(gameDirStr + path);
 			replace_all(concatPath, "\\", "\\\\");
 			replace_all(concatPath, "\"", "\\\"");
 			replace_all(concatPath, "'", "\\x27");
-			command << "qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'string:" <<
-				"var allDesktops = desktops();" <<
-				"for (var i = 0, l = allDesktops.length; i < l; ++i) {" <<
-					"var d = allDesktops[i];" <<
-					"d.wallpaperPlugin = \"org.kde.image\";" <<
-					"d.currentConfigGroup = [\"Wallpaper\", \"org.kde.image\", \"General\"];" <<
-					"d.writeConfig(\"Image\", \"file://" << concatPath << "\");" <<
-					"d.writeConfig(\"FillMode\", \"6\");" <<
-					"d.writeConfig(\"Blur\", false);" <<
-					"d.writeConfig(\"Color\", [\"" <<
-						std::to_string((color >> 16) & 0xFF) << "\", \"" <<
-						std::to_string((color >> 8) & 0xFF) << "\", \"" <<
-						std::to_string(color & 0xFF) <<
-					"\"]);" <<
-				"}" <<
-			"'";
-			Debug() << "Wallpaper command:" << command.str();
-			int result = system(command.str().c_str());
-			Debug() << "Result:" << result;
+			std::stringstream colorHex;
+			colorHex << std::uppercase << std::setfill('0') << std::setw(6) << std::hex << (color & 0xFFFFFF);
+			script << "var ds = desktopsForActivity(currentActivity()); " <<
+				"ds.sort(function(a, b) { return a.screen - b.screen; }); " <<
+				"for (var i = 0; i < ds.length; i++) { " <<
+					"var d = ds[i]; " <<
+					"d.wallpaperPlugin = \"org.kde.image\"; " <<
+					"d.currentConfigGroup = [\"Wallpaper\", d.wallpaperPlugin, \"General\"]; " <<
+					"d.writeConfig(\"Image\", \"file://" << concatPath << "\"); " <<
+					"d.writeConfig(\"FillMode\", 6); " <<
+					"d.writeConfig(\"Color\", \"#" << colorHex.str() << "\"); "
+					"d.writeConfig(\"Blur\", false); "
+				"}";
+			Debug() << "Wallpaper script:" << script.str();
+
+			GError *gErr = nullptr;
+			GVariant *reply = dynGio.g_dbus_connection_call_sync(
+				dbusConn,
+				"org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell",
+				"evaluateScript",
+				dynGlib.g_variant_new("(s)", script.str().c_str()),
+				nullptr,
+				G_DBUS_CALL_FLAGS_NONE, -1,
+				nullptr, &gErr
+			);
+			if (!reply) {
+				Debug() << "Failed to call D-Bus method:" << gErr->message;
+				dynGlib.g_error_free(gErr);
+			} else {
+				dynGlib.g_variant_unref(reply);
+			}
 		} else {
 			std::ifstream srcHint(gameDirStr + path);
 			std::ofstream dstHint(fallbackPath);
@@ -514,55 +540,61 @@ RB_METHOD(wallpaperReset)
 					dynXfconf.xfconf_channel_set_int(bgchannel, propsColorStyle.at(i).c_str(), defColorStyles.at(i));
 			}
 		} else if (desktop == "kde") {
-			std::stringstream command;
-			command << "qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'string:" <<
-					"var allDesktops = desktops();" <<
-					"var data = {";
+			std::stringstream script;
+			script << "var ds = desktopsForActivity(currentActivity()); " <<
+				"ds.sort(function(a, b) { return a.screen - b.screen; }); " <<
+				"var data = { ";
+
 			// Plugin, picture, color, mode, blur
 			for (auto const& x : defPlugins) {
-				command << "\"" << x.first << "\": {"
-						<< "plugin: \"" << x.second << "\"";
+				script << "\"" << x.first << "\": { plugin: \"" << x.second << "\"";
 				if (defPictures.find(x.first) != defPictures.end()) {
 					std::string picture = defPictures[x.first];
 					replace_all(picture, "\\", "\\\\");
 					replace_all(picture, "\"", "\\\"");
 					replace_all(picture, "'", "\\x27");
-					command << ", picture: \"" << picture << "\"";
+					script << ", picture: \"" << picture << "\"";
 				}
 				if (defColors.find(x.first) != defColors.end()) {
-					command << ", color: \"" << defColors[x.first] << "\"";
+					script << ", color: \"" << defColors[x.first] << "\"";
 				}
 				if (defModes.find(x.first) != defModes.end()) {
-					command << ", mode: \"" << defModes[x.first] << "\"";
+					script << ", mode: \"" << defModes[x.first] << "\"";
 				}
 				if (defBlurs.find(x.first) != defBlurs.end() && defBlurs[x.first]) {
-					command << ", blur: true";
+					script << ", blur: true";
 				}
-				command << "},";
+				script << " }, ";
 			}
-			command << "\"no\": {}};" <<
-				"for (var i = 0, l = allDesktops.length; i < l; ++i) {" <<
-					"var d = allDesktops[i];" <<
-					"var dat = data[d.id];" <<
-					"d.wallpaperPlugin = dat.plugin;" <<
-					"d.currentConfigGroup = [\"Wallpaper\", \"org.kde.image\", \"General\"];" <<
-					"if (dat.picture) {" <<
-						"d.writeConfig(\"Image\", dat.picture);" <<
-					"}" <<
-					"if (dat.color) {" <<
-						"d.writeConfig(\"Color\", dat.color.split(\",\"));" <<
-					"}" <<
-					"if (dat.mode) {" <<
-						"d.writeConfig(\"FillMode\", dat.mode);" <<
-					"}" <<
-					"if (dat.blur) {" <<
-						"d.writeConfig(\"Blur\", dat.blur);" <<
-					"}" <<
-				"}" <<
-			"'";
-			Debug() << "Reset wallpaper command:" << command.str();
-			int result = system(command.str().c_str());
-			Debug() << "Reset result:" << result;
+			script << "}; " <<
+				"for (var i = 0; i < ds.length; i++) { " <<
+					"var d = ds[i]; " <<
+					"var dd = data[d.id]; " <<
+					"d.wallpaperPlugin = dd.plugin; " <<
+					"d.currentConfigGroup = [\"Wallpaper\", d.wallpaperPlugin, \"General\"]; " <<
+					"if (dd.picture) d.writeConfig(\"Image\", dd.picture); " <<
+					"if (dd.color) d.writeConfig(\"Color\", dd.color.split(\",\")); " <<
+					"if (dd.mode) d.writeConfig(\"FillMode\", dd.mode); " <<
+					"if (dd.blur) d.writeConfig(\"Blur\", dd.blur); " <<
+				"}";
+			Debug() << "Wallpaper reset script:" << script.str();
+
+			GError *gErr = nullptr;
+			GVariant *reply = dynGio.g_dbus_connection_call_sync(
+				dbusConn,
+				"org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell",
+				"evaluateScript",
+				dynGlib.g_variant_new("(s)", script.str().c_str()),
+				nullptr,
+				G_DBUS_CALL_FLAGS_NONE, -1,
+				nullptr, &gErr
+			);
+			if (!reply) {
+				Debug() << "Failed to call D-Bus method:" << gErr->message;
+				dynGlib.g_error_free(gErr);
+			} else {
+				dynGlib.g_variant_unref(reply);
+			}
 		} else {
 			if (remove(fallbackPath.c_str()) != 0) {
 				Debug() << "Failed to delete:" << fallbackPath << "(" << strerror(errno) << ")";

@@ -69,6 +69,14 @@ struct _GValue
 #define G_VALUE_INIT { 0, { { 0 } } }
 #endif // __G_VALUE_H__
 
+#ifndef __G_VARIANT_H__
+typedef struct _GVariant GVariant;
+#endif // __G_VARIANT_H__
+
+#ifndef __G_VARIANT_TYPE_H__
+typedef struct _GVariantType GVariantType;
+#endif // __G_VARIANT_TYPE_H__
+
 #ifndef __G_MAIN_H__
 typedef gboolean (*GSourceFunc)(gpointer user_data);
 #endif // __G_MAIN_H__
@@ -90,6 +98,8 @@ struct _GError
 
 #ifndef __GIO_TYPES_H__
 typedef struct _GSettings GSettings;
+typedef struct _GCancellable GCancellable;
+typedef struct _GDBusConnection GDBusConnection;
 #endif // __GIO_TYPES_H__
 
 #ifndef __G_SETTINGS_SCHEMA_H__
@@ -97,6 +107,22 @@ typedef struct _GSettingsSchema GSettingsSchema;
 typedef struct _GSettingsSchemaSource GSettingsSchemaSource;
 typedef struct _GSettingsSchemaKey GSettingsSchemaKey;
 #endif // __G_SETTINGS_SCHEMA_H__
+
+#ifndef __GIO_ENUMS_H__
+typedef enum
+{
+	G_BUS_TYPE_STARTER = -1,
+	G_BUS_TYPE_NONE    = 0,
+	G_BUS_TYPE_SYSTEM  = 1,
+	G_BUS_TYPE_SESSION = 2
+} GBusType;
+
+typedef enum {
+	G_DBUS_CALL_FLAGS_NONE                            = 0,
+	G_DBUS_CALL_FLAGS_NO_AUTO_START                   = 1 << 0,
+	G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION = 1 << 1
+} GDBusCallFlags;
+#endif // __GIO_ENUMS_H__
 
 #ifndef __GTK_H__
 typedef enum
@@ -184,6 +210,8 @@ typedef struct _GdkMonitor GdkMonitor;
 /* Glib prototypes */
 typedef void (*GERRORFREEPROC)(GError *error);
 typedef guint (*GIDLEADDPROC)(GSourceFunc function, gpointer data);
+typedef GVariant *(*GVARIANTNEWPROC)(const gchar *format_string, ...);
+typedef void (*GVARIANTUNREFPROC)(GVariant *value);
 
 /* GObject prototypes */
 typedef GTypeInstance *(*GTYPECHECKINSTANCECASTPROC)(GTypeInstance *instance, GType iface_typ);
@@ -196,6 +224,8 @@ typedef GSettingsSchemaSource *(*GSETTINGSSCHEMASOURCEGETDEFAULTPROC)(void);
 typedef GSettingsSchema *(*GSETTINGSSCHEMASOURCELOOKUPPROC)(GSettingsSchemaSource *source, const gchar *schema_id, gboolean recursive);
 typedef gchar *(*GSETTINGSGETSTRINGPROC)(GSettings *settings, const gchar *key);
 typedef gboolean (*GSETTINGSSETSTRINGPROC)(GSettings *settings, const gchar *key, const gchar *value);
+typedef GDBusConnection *(*GBUSGETSYNCPROC)(GBusType bus_type, GCancellable *cancellable, GError **error);
+typedef GVariant *(*GDBUSCONNECTIONCALLSYNCPROC)(GDBusConnection *connection, const gchar *bus_name, const gchar *object_pat, const gchar *interface_name, const gchar *method_name, GVariant *parameters, const GVariantType *reply_type, GDBusCallFlags flags, gint timeout_msec, GCancellable *cancellable, GError **error);
 
 /* Gtk prototypes */
 typedef void (*GTKINITPROC)(int *argc, char ***argv);
@@ -226,7 +256,9 @@ typedef gboolean (*GDKMONITORISPRIMARYPROC)(GdkMonitor *monitor);
 
 #define DYN_GLIB_FUNCS \
 	GNOME_FUNC(g_error_free, GERRORFREEPROC) \
-	GNOME_FUNC(g_idle_add, GIDLEADDPROC)
+	GNOME_FUNC(g_idle_add, GIDLEADDPROC) \
+	GNOME_FUNC(g_variant_new, GVARIANTNEWPROC) \
+	GNOME_FUNC(g_variant_unref, GVARIANTUNREFPROC)
 
 #define DYN_GOBJECT_FUNCS \
 	GNOME_FUNC(g_type_check_instance_cast, GTYPECHECKINSTANCECASTPROC) \
@@ -238,7 +270,9 @@ typedef gboolean (*GDKMONITORISPRIMARYPROC)(GdkMonitor *monitor);
 	GNOME_FUNC(g_settings_schema_source_get_default, GSETTINGSSCHEMASOURCEGETDEFAULTPROC) \
 	GNOME_FUNC(g_settings_schema_source_lookup, GSETTINGSSCHEMASOURCELOOKUPPROC) \
 	GNOME_FUNC(g_settings_get_string, GSETTINGSGETSTRINGPROC) \
-	GNOME_FUNC(g_settings_set_string, GSETTINGSSETSTRINGPROC)
+	GNOME_FUNC(g_settings_set_string, GSETTINGSSETSTRINGPROC) \
+	GNOME_FUNC(g_bus_get_sync, GBUSGETSYNCPROC) \
+	GNOME_FUNC(g_dbus_connection_call_sync, GDBUSCONNECTIONCALLSYNCPROC)
 
 #define DYN_GTK_FUNCS \
 	GNOME_FUNC(gtk_init, GTKINITPROC) \
