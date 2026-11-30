@@ -543,6 +543,18 @@ RB_METHOD(wallpaperReset)
 			std::stringstream script;
 			script << "var ds = desktopsForActivity(currentActivity()); " <<
 				"ds.sort(function(a, b) { return a.screen - b.screen; }); " <<
+				"function rgba2hex(v) { " <<
+					"var a = Array.isArray(v) ? v : String(v).split(\",\"); " <<
+					"if (a.length !== 3 && a.length !== 4) return v; " <<
+					"var n = a.map(function(p) { " <<
+						"var i = parseInt(String(p).trim(), 10); " <<
+						"return isNaN(i) ? 0 : Math.max(0, Math.min(255, i)); " <<
+					"}); " <<
+					"var hex = function(n) { return (\"0\" + n.toString(16)).toUpperCase().slice(-2); }; " <<
+					"return n.length === 4 " <<
+						"? \"#\" + hex(n[3]) + hex(n[0]) + hex(n[1]) + hex(n[2]) " <<
+						": \"#\" + hex(n[0]) + hex(n[1]) + hex(n[2]); " <<
+				"} " <<
 				"var data = { ";
 
 			// Plugin, picture, color, mode, blur
@@ -556,7 +568,7 @@ RB_METHOD(wallpaperReset)
 					script << ", picture: \"" << picture << "\"";
 				}
 				if (defColors.find(x.first) != defColors.end()) {
-					script << ", color: \"" << defColors[x.first] << "\"";
+					script << ", color: rgba2hex(\"" << defColors[x.first] << "\")";
 				}
 				if (defModes.find(x.first) != defModes.end()) {
 					script << ", mode: \"" << defModes[x.first] << "\"";
@@ -572,10 +584,10 @@ RB_METHOD(wallpaperReset)
 					"var dd = data[d.id]; " <<
 					"d.wallpaperPlugin = dd.plugin; " <<
 					"d.currentConfigGroup = [\"Wallpaper\", d.wallpaperPlugin, \"General\"]; " <<
-					"if (dd.picture) d.writeConfig(\"Image\", dd.picture); " <<
-					"if (dd.color) d.writeConfig(\"Color\", dd.color.split(\",\")); " <<
-					"if (dd.mode) d.writeConfig(\"FillMode\", dd.mode); " <<
-					"if (dd.blur) d.writeConfig(\"Blur\", dd.blur); " <<
+					"d.writeConfig(\"Image\", (dd.picture) ? dd.picture : \"\"); " <<
+					"d.writeConfig(\"Color\", (dd.color) ? dd.color : \"\"); " <<
+					"d.writeConfig(\"FillMode\", (dd.mode) ? dd.mode : \"2\"); " <<
+					"d.writeConfig(\"Blur\", (dd.blur) ? dd.blur : \"\"); " <<
 				"}";
 			Debug() << "Wallpaper reset script:" << script.str();
 
