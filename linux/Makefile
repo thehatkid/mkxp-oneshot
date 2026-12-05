@@ -380,8 +380,8 @@ $(DLDIR)/libjpeg/$(BDIR)/build.ninja: $(DLDIR)/libjpeg/CMakeLists.txt
 	@cd "$(DLDIR)/libjpeg"; $(CMAKE) $(OPTS_JPEG)
 
 $(DLDIR)/libjpeg/CMakeLists.txt:
-	@printf "\e[94m=>\e[0m \e[36mDownloading libjpeg-turbo 3.2.0...\e[0m\n"
-	@$(GIT) -b 3.2.0 https://github.com/libjpeg-turbo/libjpeg-turbo "$(DLDIR)/libjpeg"
+	@printf "\e[94m=>\e[0m \e[36mDownloading libjpeg-turbo 3.2.1...\e[0m\n"
+	@$(GIT) -b 3.2.1 https://github.com/libjpeg-turbo/libjpeg-turbo "$(DLDIR)/libjpeg"
 
 # ----------------------------------- Pixman -----------------------------------
 pixman: init $(LIBDIR)/libpixman-1.a
@@ -541,8 +541,8 @@ $(DLDIR)/libyaml/$(BDIR)/build.ninja: $(DLDIR)/libyaml/CMakeLists.txt
 	@cd "$(DLDIR)/libyaml"; $(CMAKE) $(OPTS_LIBYAML)
 
 $(DLDIR)/libyaml/CMakeLists.txt:
-	@printf "\e[94m=>\e[0m \e[36mDownloading libyaml 0.2.5...\e[0m\n"
-	@$(GIT) -b 0.2.5 https://github.com/yaml/libyaml "$(DLDIR)/libyaml"
+	@printf "\e[94m=>\e[0m \e[36mDownloading libyaml 0.2.7...\e[0m\n"
+	@$(GIT) -b 0.2.7 https://github.com/yaml/libyaml "$(DLDIR)/libyaml"
 
 # --------------------------- libffi (for Fiddle ext) --------------------------
 libffi: init $(LIBDIR)/libffi.a
@@ -568,8 +568,8 @@ $(DLDIR)/libffi/configure: $(DLDIR)/libffi/configure.ac
 	@cd "$(DLDIR)/libffi"; autoreconf -fi
 
 $(DLDIR)/libffi/configure.ac:
-	@printf "\e[94m=>\e[0m \e[36mDownloading libffi 3.8.0...\e[0m\n"
-	@$(GIT) -b v3.8.0 https://github.com/libffi/libffi "$(DLDIR)/libffi"
+	@printf "\e[94m=>\e[0m \e[36mDownloading libffi 3.8.3...\e[0m\n"
+	@$(GIT) -b v3.8.3 https://github.com/libffi/libffi "$(DLDIR)/libffi"
 
 # ----------------------------------- OpenSSL ----------------------------------
 openssl: init $(LIBDIR)/libssl.a
@@ -588,8 +588,8 @@ $(DLDIR)/openssl/$(BDIR)/Makefile: $(DLDIR)/openssl/Configure
 	@cd "$(DLDIR)/openssl/$(BDIR)"; CC="$(CC)" perl ../Configure $(OPTS_OPENSSL)
 
 $(DLDIR)/openssl/Configure:
-	@printf "\e[94m=>\e[0m \e[36mDownloading OpenSSL 3.5.9...\e[0m\n"
-	@$(GIT) -b openssl-3.5.9 https://github.com/openssl/openssl "$(DLDIR)/openssl"
+	@printf "\e[94m=>\e[0m \e[36mDownloading OpenSSL 3.5.10...\e[0m\n"
+	@$(GIT) -b openssl-3.5.10 https://github.com/openssl/openssl "$(DLDIR)/openssl"
 
 # ------------------------------------ Ruby ------------------------------------
 ruby: init zlib libyaml libffi openssl $(LIBDIR)/libruby.so.3.4
@@ -625,5 +625,5 @@ $(DLDIR)/ruby/configure: $(DLDIR)/ruby/configure.ac
 	@cd "$(DLDIR)/ruby"; autoreconf -fi
 
 $(DLDIR)/ruby/configure.ac:
-	@printf "\e[94m=>\e[0m \e[36mDownloading Ruby 3.4.11...\e[0m\n"
-	@$(GIT) -b v3_4_11 https://github.com/ruby/ruby "$(DLDIR)/ruby"
+	@printf "\e[94m=>\e[0m \e[36mDownloading Ruby 3.4.13...\e[0m\n"
+	@$(GIT) -b v3_4_13 https://github.com/ruby/ruby "$(DLDIR)/ruby"
