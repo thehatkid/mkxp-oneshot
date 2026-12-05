@@ -1,0 +1,77 @@
+--- a/win32/win32.c
++++ b/win32/win32.c
+@@ -4753,6 +4753,28 @@
+ 
+ #include <sys/timeb.h>
+ 
++static int have_precisetime = -1;
++
++static void
++get_systemtime(FILETIME *ft)
++{
++    typedef void (WINAPI *get_time_func)(FILETIME *ft);
++    static get_time_func func = (get_time_func)-1;
++
++    if (func == (get_time_func)-1) {
++        /* GetSystemTimePreciseAsFileTime is available since Windows 8 and Windows Server 2012. */
++        func = (get_time_func)get_proc_address("kernel32", "GetSystemTimePreciseAsFileTime", NULL);
++        if (func == NULL) {
++            func = GetSystemTimeAsFileTime;
++            have_precisetime = 0;
++        }
++        else
++            have_precisetime = 1;
++    }
++    if (!ft) return;
++    func(ft);
++}
++
+ /* License: Ruby's */
+ /* split FILETIME value into UNIX time and sub-seconds in NT ticks */
+ static time_t
+@@ -4783,7 +4805,7 @@
+     FILETIME ft;
+     long subsec;
+ 
+-    GetSystemTimePreciseAsFileTime(&ft);
++    get_systemtime(&ft);
+     tv->tv_sec = filetime_split(&ft, &subsec);
+     tv->tv_usec = subsec / 10;
+ 
+@@ -4801,7 +4823,7 @@
+             FILETIME ft;
+             long subsec;
+ 
+-            GetSystemTimePreciseAsFileTime(&ft);
++            get_systemtime(&ft);
+             sp->tv_sec = filetime_split(&ft, &subsec);
+             sp->tv_nsec = subsec * 100;
+             return 0;
+@@ -5706,10 +5728,14 @@
+ static long
+ filetime_to_nsec(const FILETIME *ft)
+ {
+-    ULARGE_INTEGER tmp;
+-    tmp.LowPart = ft->dwLowDateTime;
+-    tmp.HighPart = ft->dwHighDateTime;
+-    return (long)(tmp.QuadPart % 10000000) * 100;
++    if (have_precisetime <= 0)
++        return 0;
++    else {
++        ULARGE_INTEGER tmp;
++        tmp.LowPart = ft->dwLowDateTime;
++        tmp.HighPart = ft->dwHighDateTime;
++        return (long)(tmp.QuadPart % 10000000) * 100;
++    }
+ }
+ 
+ /* License: Ruby's */
+@@ -7644,7 +7670,7 @@
+         }
+     }
+     else {
+-        GetSystemTimePreciseAsFileTime(&atime);
++        get_systemtime(&atime);
+         mtime = atime;
+     }
+ 

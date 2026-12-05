@@ -1,0 +1,51 @@
+--- a/thread_win32.c
++++ b/thread_win32.c
+@@ -585,11 +585,35 @@
+ }
+ 
+ 
+-#if !defined(_WIN32_WINNT_WIN8) || _WIN32_WINNT < 0x602
+-/* declared in processthreadsapi.h only when _WIN32_WINNT >= 0x0602,
+- * but exported from kernel32.dll since Windows 8 */
+-WINBASEAPI VOID WINAPI GetCurrentThreadStackLimits(PULONG_PTR, PULONG_PTR);
++static void
++get_stack_limits(ULONG_PTR *low, ULONG_PTR *high)
++{
++    typedef VOID (WINAPI *get_thread_stack_limits_fn)(PULONG_PTR, PULONG_PTR);
++    static get_thread_stack_limits_fn func = NULL;
++    static volatile LONG is_init = 0;
++
++    if (InterlockedCompareExchange(&is_init, 1, 0) == 0) {
++        HMODULE k = GetModuleHandleA("kernel32.dll");
++        if (k != NULL)
++            /* GetCurrentThreadStackLimits is available since Windows 8 and Windows Server 2012. */
++            func = (get_thread_stack_limits_fn)GetProcAddress(k, "GetCurrentThreadStackLimits");
++        InterlockedExchange(&is_init, 2);
++    }
++    while (is_init < 2)
++        Sleep(0);
++
++    if (func != NULL)
++        func(low, high);
++    else {
++#if defined(_WIN64)
++        __asm__ __volatile__ ("movq %%gs:0x08, %0" : "=r" (*high));
++        __asm__ __volatile__ ("movq %%gs:0x10, %0" : "=r" (*low));
++#else
++        __asm__ __volatile__ ("movl %%fs:0x04, %0" : "=r" (*high));
++        __asm__ __volatile__ ("movl %%fs:0x08, %0" : "=r" (*low));
+ #endif
++    }
++}
+ 
+ static void
+ native_thread_init_stack(rb_thread_t *th, void *local_in_parent_frame)
+@@ -601,7 +625,7 @@
+      * that does not span the whole stack when the interpreter is
+      * initialized deep in the stack, which makes stack_check() misfire.
+      * [Bug #11438] */
+-    GetCurrentThreadStackLimits(&low, &high);
++    get_stack_limits(&low, &high);
+     size = high - low;
+     space = size / 5;
+     if (space > 1024*1024) space = 1024*1024;
