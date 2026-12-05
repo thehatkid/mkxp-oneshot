@@ -10,6 +10,7 @@
 #include "debugwriter.h"
 #include "binding-util.h"
 #include "sharedstate.h"
+#include "config.h"
 #include "oneshot.h"
 #include "xdg-user-dirs.h"
 
