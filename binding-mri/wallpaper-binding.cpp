@@ -202,60 +202,73 @@
 				std::ifstream configFile;
 				configFile.open(config);
 				if (configFile.is_open()) {
-					std::string line;
-					std::vector<std::string> sections;
-					std::size_t undefined = 999999999;
-					bool readPlugin = false, readOther = false;
+					enum class ParseState { None, WallpaperPlugin, PluginImage, PluginColor };
+					ParseState state = ParseState::None;
 					std::string containment;
-					while (getline(configFile, line)) {
-						std::size_t index = undefined, lastIndex = undefined;
-						if (line.size() == 0) {
-							readPlugin = false;
-							readOther = false;
-						} else if (readPlugin) {
-							index = line.find('=');
-							if (line.substr(0, index) == "wallpaperplugin") {
-								defPlugins[containment] = line.substr(index + 1);
-							}
-						} else if (readOther) {
-							index = line.find('=');
-							std::string key = line.substr(0, index);
-							std::string val = line.substr(index + 1);
-							if (key == "Image") {
-								defPictures[containment] = val;
-							} else if (key == "Color") {
-								defColors[containment] = val;
-							} else if (key == "FillMode") {
-								defModes[containment] = val;
-							} else if (key == "Blur") {
-								defBlurs[containment] = (val == "true");
-							}
-						} else if (line.at(0) == '[') {
-							sections.clear();
-							while (true) {
-								index = line.find(lastIndex == undefined ? '[' : ']', index == undefined ? 0 : index);
-								if (index == std::string::npos) {
+					std::string line;
+					while (std::getline(configFile, line))
+					{
+						if (!line.empty() && line.back() == '\r')
+							line.pop_back();
+						if (line.empty() || line[0] == '#' || line[0] == ';')
+							continue;
+						if (line[0] == '[') {
+							state = ParseState::None;
+							containment.clear();
+							std::vector<std::string> groups;
+							std::size_t groupPos = 0;
+							while (groupPos < line.size()) {
+								std::size_t bracketOpen = line.find('[', groupPos);
+								if (bracketOpen == std::string::npos)
 									break;
-								}
-								if (lastIndex == undefined) {
-									lastIndex = index;
-								} else {
-									sections.push_back(line.substr(lastIndex + 1, index - lastIndex - 1));
-									lastIndex = undefined;
-								}
+								std::size_t bracketClose = line.find(']', bracketOpen + 1);
+								if (bracketClose == std::string::npos)
+									break;
+								groups.push_back(line.substr(bracketOpen + 1, bracketClose - bracketOpen - 1));
+								groupPos = bracketClose + 1;
 							}
-							if (sections.size() == 2 && sections[0] == "Containments") {
-								readPlugin = true;
-								containment = sections[1];
+							if (groups.size() == 2 && groups[0] == "Containments") {
+								state = ParseState::WallpaperPlugin;
+								containment = groups[1];
 							} else if (
-								sections.size() == 5 &&
-								sections[0] == "Containments" &&
-								sections[2] == "Wallpaper" &&
-								sections[3] == "org.kde.image" &&
-								sections[4] == "General"
+								groups.size() == 5 &&
+								groups[0] == "Containments" &&
+								groups[2] == "Wallpaper" &&
+								groups[4] == "General"
 							) {
-								readOther = true;
-								containment = sections[1];
+								if (groups[3] == "org.kde.image")
+									state = ParseState::PluginImage;
+								else if (groups[3] == "org.kde.color")
+									state = ParseState::PluginColor;
+								containment = groups[1];
+							}
+							continue;
+						}
+						if (state != ParseState::None) {
+							std::size_t eqPos = line.find('=');
+							if (eqPos == std::string::npos)
+								continue;
+							std::string k = line.substr(0, eqPos);
+							std::string v = line.substr(eqPos + 1);
+							if (state == ParseState::WallpaperPlugin) {
+								if (k == "wallpaperplugin")
+									defPlugins[containment] = v;
+							} else if (state == ParseState::PluginImage) {
+								if (defPlugins[containment] != "org.kde.image")
+									continue;
+								if (k == "Image")
+									defPictures[containment] = v;
+								else if (k == "Color")
+									defColors[containment] = v;
+								else if (k == "FillMode")
+									defModes[containment] = v;
+								else if (k == "Blur")
+									defBlurs[containment] = (v == "true");
+							} else if (state == ParseState::PluginColor) {
+								if (defPlugins[containment] != "org.kde.color")
+									continue;
+								if (k == "Color")
+									defColors[containment] = v;
 							}
 						}
 					}
@@ -585,10 +598,14 @@ RB_METHOD(wallpaperReset)
 					"var dd = data[d.id]; " <<
 					"d.wallpaperPlugin = dd.plugin; " <<
 					"d.currentConfigGroup = [\"Wallpaper\", d.wallpaperPlugin, \"General\"]; " <<
-					"d.writeConfig(\"Image\", (dd.picture) ? dd.picture : \"\"); " <<
-					"d.writeConfig(\"Color\", (dd.color) ? dd.color : \"\"); " <<
-					"d.writeConfig(\"FillMode\", (dd.mode) ? dd.mode : \"2\"); " <<
-					"d.writeConfig(\"Blur\", (dd.blur) ? dd.blur : \"\"); " <<
+					"if (dd.plugin === \"org.kde.image\") { " <<
+						"d.writeConfig(\"Image\", (dd.picture) ? dd.picture : \"\"); " <<
+						"d.writeConfig(\"Color\", (dd.color) ? dd.color : \"\"); " <<
+						"d.writeConfig(\"FillMode\", (dd.mode) ? dd.mode : \"2\"); " <<
+						"d.writeConfig(\"Blur\", (dd.blur) ? dd.blur : \"\"); " <<
+					"} else if (dd.plugin === \"org.kde.color\") { " <<
+						"d.writeConfig(\"Color\", (dd.color) ? dd.color : \"\"); " <<
+					"} " <<
 				"}";
 			Debug() << "Wallpaper reset script:" << script.str();
 
