@@ -9,6 +9,7 @@
 
 #include "debugwriter.h"
 #include "binding-util.h"
+#include "filesystem.h"
 #include "sharedstate.h"
 #include "config.h"
 #include "oneshot.h"
@@ -375,14 +376,19 @@ end:
 	if (hKey)
 		RegCloseKey(hKey);
 #else
+	/*
 	std::string nameFix(name);
 	std::size_t found = nameFix.find("w32");
 	if (found != std::string::npos) {
 		nameFix.replace(nameFix.end()-3, nameFix.end(), "unix");
 	}
 	path = "/Wallpaper/" + nameFix + ".png";
+	*/
+	path = "/Wallpaper/" + std::string(name) + ".png";
+	if (!shState->fileSystem().exists(path.c_str()))
+		path = "/Wallpaper/" + std::string(name) + ".bmp";
 
-	Debug() << "Setting wallpaper to " << path;
+	Debug() << "Setting wallpaper to" << path;
 
 	#ifdef __APPLE__
 		if (!isCached) {
