@@ -269,22 +269,20 @@ Oneshot::Oneshot(RGSSThreadData &threadData) : threadData(threadData)
 	p->journal = "_______.exe";
 #elif defined(OS_OSX)
 	std::string path = std::string(SDL_getenv("HOME")) + "/Documents";
-	p->docsPath = path.c_str();
-	p->gamePath = path.c_str();
+	p->docsPath = path;
+	p->gamePath = p->docsPath + "/My Games";
 	p->journal = "_______.app";
 #else
 	XdgUserDirs userDirs;
 	std::string xdgFallback = std::string(SDL_getenv("HOME")) + "/Documents";
 	std::string path = userDirs.get("DOCUMENTS", xdgFallback);
 	p->docsPath = path;
-	p->gamePath = path;
+	p->gamePath = p->docsPath + "/My Games";
 	p->journal = "_______";
 #endif
 
 	Debug() << "Game path    :" << p->gamePath;
 	Debug() << "Docs path    :" << p->docsPath;
-	Debug() << "User name    :" << p->userName;
-	Debug() << "Language     :" << p->lang;
 
 #ifdef OS_LINUX
 	// Initialize Gtk for dialog and display stuff
