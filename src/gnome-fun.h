@@ -96,6 +96,27 @@ struct _GError
 };
 #endif // __G_ERROR_H__
 
+#ifndef __G_CLOSURE_H__
+typedef struct _GClosure GClosure;
+
+typedef void (*GCallback)(void);
+typedef void (*GClosureNotify)(gpointer data, GClosure *closure);
+
+#define	G_CALLBACK(f) ((GCallback)(f))
+#endif // __G_CLOSURE_H__
+
+#ifndef __G_SIGNAL_H__
+typedef enum
+{
+	G_CONNECT_DEFAULT = 0,
+	G_CONNECT_AFTER   = 1 << 0,
+	G_CONNECT_SWAPPED = 1 << 1
+} GConnectFlags;
+
+#define g_signal_connect(instance, detailed_signal, c_handler, data) \
+	dynGObject.g_signal_connect_data((instance), (detailed_signal), (c_handler), (data), NULL, (GConnectFlags)0)
+#endif // __G_SIGNAL_H__
+
 #ifndef __GIO_TYPES_H__
 typedef struct _GSettings GSettings;
 typedef struct _GCancellable GCancellable;
@@ -175,7 +196,15 @@ typedef struct _GtkDialog GtkDialog;
 #ifndef __GDK_H__
 typedef struct _GdkDisplay GdkDisplay;
 typedef struct _GdkMonitor GdkMonitor;
+typedef struct _GdkWindow GdkWindow;
+typedef struct _GdkEvent GdkEvent;
 #endif // __GDK_H__
+
+#ifndef X_H
+/* Forward declare Xlib types */
+typedef unsigned long XID;
+typedef XID Window;
+#endif // X_H
 
 /* Implementation bits */
 #if defined(G_DISABLE_CAST_CHECKS) || defined(__OPTIMIZE__)
@@ -185,9 +214,11 @@ typedef struct _GdkMonitor GdkMonitor;
 #define _DYN_G_TYPE_CIC(ip, gt, ct) ((ct *)(void *)dynGObject.g_type_check_instance_cast((GTypeInstance *)ip, gt))
 #define _DYN_G_TYPE_CCC(cp, gt, ct) ((ct *)(void *)dynGObject.g_type_check_class_cast((GTypeClass *)cp, gt))
 #endif
+#define _DYN_G_TYPE_CIT(ip, gt) (dynGObject.g_type_check_instance_is_a((GTypeInstance *) ip, gt))
 
 #define DYN_G_TYPE_CHECK_INSTANCE_CAST(instance, g_type, c_type) (_DYN_G_TYPE_CIC((instance), (g_type), c_type))
 #define DYN_G_TYPE_CHECK_CLASS_CAST(g_class, g_type, c_type) (_DYN_G_TYPE_CCC((g_class), (g_type), c_type))
+#define DYN_G_TYPE_CHECK_INSTANCE_TYPE(instance, g_type) (_DYN_G_TYPE_CIT((instance), (g_type)))
 
 #define DYN_GTK_TYPE_WIDGET (dynGtk.gtk_widget_get_type())
 #define DYN_GTK_TYPE_BUTTON (dynGtk.gtk_button_get_type())
@@ -199,6 +230,12 @@ typedef struct _GdkMonitor GdkMonitor;
 #define DYN_GTK_WINDOW(obj) (DYN_G_TYPE_CHECK_INSTANCE_CAST((obj), DYN_GTK_TYPE_WINDOW, GtkWindow))
 #define DYN_GTK_DIALOG(obj) (DYN_G_TYPE_CHECK_INSTANCE_CAST((obj), DYN_GTK_TYPE_DIALOG, GtkDialog))
 
+#define DYN_GDK_TYPE_X11_DISPLAY (dynGdk.gdk_x11_display_get_type())
+#define DYN_GDK_TYPE_X11_WINDOW (dynGdk.gdk_x11_window_get_type())
+
+#define DYN_GDK_IS_X11_DISPLAY(object) (DYN_G_TYPE_CHECK_INSTANCE_TYPE((object), DYN_GDK_TYPE_X11_DISPLAY))
+#define DYN_GDK_IS_X11_WINDOW(object) (DYN_G_TYPE_CHECK_INSTANCE_TYPE((object), DYN_GDK_TYPE_X11_WINDOW))
+
 /* Macro aliases */
 #ifndef __GTK_H__
 #define GTK_WIDGET DYN_GTK_WIDGET
@@ -207,6 +244,14 @@ typedef struct _GdkMonitor GdkMonitor;
 #define GTK_DIALOG DYN_GTK_DIALOG
 #endif // __GTK_H__
 
+#ifndef __GDK_X11_DISPLAY_H__
+#define GDK_IS_X11_DISPLAY DYN_GDK_IS_X11_DISPLAY
+#endif // __GDK_X11_DISPLAY_H__
+
+#ifndef __GDK_X11_WINDOW_H__
+#define GDK_IS_X11_WINDOW DYN_GDK_IS_X11_WINDOW
+#endif // __GDK_X11_WINDOW_H__
+
 /* Glib prototypes */
 typedef void (*GERRORFREEPROC)(GError *error);
 typedef guint (*GIDLEADDPROC)(GSourceFunc function, gpointer data);
@@ -214,8 +259,11 @@ typedef GVariant *(*GVARIANTNEWPROC)(const gchar *format_string, ...);
 typedef void (*GVARIANTUNREFPROC)(GVariant *value);
 
 /* GObject prototypes */
+typedef void (*GOBJECTUNREFPROC)(gpointer object);
 typedef GTypeInstance *(*GTYPECHECKINSTANCECASTPROC)(GTypeInstance *instance, GType iface_typ);
 typedef GTypeClass *(*GTYPECHECKCLASSCAST)(GTypeClass *g_class, GType is_a_type);
+typedef gboolean (*GTYPECHECKINSTANCEISAPROC)(GTypeInstance *instance, GType iface_type);
+typedef gulong (*GSIGNALCONNECTDATAPROC)(gpointer instance, const gchar *detailed_signal, GCallback c_handler, gpointer data, GClosureNotify destroy_data, GConnectFlags connect_flags);
 
 /* Gio prototypes */
 typedef GSettings *(*GSETTINGSNEWPROC)(const gchar *schema_id);
@@ -233,24 +281,33 @@ typedef gboolean (*GTKINITCHECKPROC)(int *argc, char ***argv);
 typedef void (*GTKMAINPROC)(void);
 typedef void (*GTKMAINQUITPROC)(void);
 typedef GType (*GTKWIDGETGETTYPEPROC)(void);
+typedef GdkDisplay *(*GTKWIDGETGETDISPLAYPROC)(GtkWidget *widget);
+typedef GdkWindow *(*GTKWIDGETGETWINDOWPROC)(GtkWidget *widget);
+typedef void (*GTKWIDGETREALIZEPROC)(GtkWidget *widget);
 typedef void (*GTKWIDGETDESTROYPROC)(GtkWidget *widget);
 typedef GType (*GTKBUTTONGETTYPEPROC)(void);
 typedef void (*GTKBUTTONSETLABELPROC)(GtkButton *button, const gchar *label);
 typedef GType (*GTKWINDOWGETTYPEPROC)(void);
 typedef void (*GTKWINDOWSETTITLEPROC)(GtkWindow *window, const gchar *title);
+typedef void (*GTKWINDOWPRESENTWITHTIMEPROC)(GtkWindow *window, guint32 timestamp);
 typedef GType (*GTKDIALOGGETTYPEPROC)(void);
 typedef gint (*GTKDIALOGRUNPROC)(GtkDialog *dialog);
 typedef GtkWidget *(*GTKDIALOGGETWIDGETFORRESPONSEPROC)(GtkDialog *dialog, gint response_id);
 typedef GtkWidget *(*GTKMESSAGEDIALOGNEWPROC)(GtkWindow *parent, GtkDialogFlags flags, GtkMessageType type, GtkButtonsType buttons, const gchar *message_format, ...);
 
 /* Gdk prototypes */
+typedef void (*GDKSETALLOWEDBACKENDSPROC)(const gchar *backends);
 typedef GdkDisplay *(*GDKDISPLAYOPENPROC)(const gchar *display_name);
 typedef GdkDisplay *(*GDKDISPLAYGETDEFAULTPROC)(void);
 typedef int (*GDKDISPLAYGETNMONITORSPROC)(GdkDisplay *display);
 typedef GdkMonitor *(*GDKDISPLAYGETMONITORPROC)(GdkDisplay *display, int monitor_num);
 typedef GdkMonitor *(*GDKDISPLAYGETPRIMARYMONITORPROC)(GdkDisplay *display);
 typedef const char *(*GDKMONITORGETMODELPROC)(GdkMonitor *monitor);
-typedef gboolean (*GDKMONITORISPRIMARYPROC)(GdkMonitor *monitor);
+typedef void (*GDKWINDOWSETTRANSIENTFORPROC)(GdkWindow *window, GdkWindow *parent);
+typedef GType (*GDKX11DISPLAYGETTYPEPROC)(void);
+typedef GType (*GDKX11WINDOWGETTYPEPROC)(void);
+typedef guint32 (*GDKX11GETSERVERTIMEPROC)(GdkWindow *window);
+typedef GdkWindow *(*GDKX11WINDOWFOREIGNNEWFORDISPLAYPROC)(GdkDisplay *display, Window window);
 
 #define GNOME_FUNC(name, type) type name;
 
@@ -261,8 +318,11 @@ typedef gboolean (*GDKMONITORISPRIMARYPROC)(GdkMonitor *monitor);
 	GNOME_FUNC(g_variant_unref, GVARIANTUNREFPROC)
 
 #define DYN_GOBJECT_FUNCS \
+	GNOME_FUNC(g_object_unref, GOBJECTUNREFPROC) \
 	GNOME_FUNC(g_type_check_instance_cast, GTYPECHECKINSTANCECASTPROC) \
-	GNOME_FUNC(g_type_check_class_cast, GTYPECHECKCLASSCAST)
+	GNOME_FUNC(g_type_check_class_cast, GTYPECHECKCLASSCAST) \
+	GNOME_FUNC(g_type_check_instance_is_a, GTYPECHECKINSTANCEISAPROC) \
+	GNOME_FUNC(g_signal_connect_data, GSIGNALCONNECTDATAPROC)
 
 #define DYN_GIO_FUNCS \
 	GNOME_FUNC(g_settings_new, GSETTINGSNEWPROC) \
@@ -280,24 +340,33 @@ typedef gboolean (*GDKMONITORISPRIMARYPROC)(GdkMonitor *monitor);
 	GNOME_FUNC(gtk_main, GTKMAINPROC) \
 	GNOME_FUNC(gtk_main_quit, GTKMAINQUITPROC) \
 	GNOME_FUNC(gtk_widget_get_type, GTKWIDGETGETTYPEPROC) \
+	GNOME_FUNC(gtk_widget_get_display, GTKWIDGETGETDISPLAYPROC) \
+	GNOME_FUNC(gtk_widget_get_window, GTKWIDGETGETWINDOWPROC) \
+	GNOME_FUNC(gtk_widget_realize, GTKWIDGETREALIZEPROC) \
 	GNOME_FUNC(gtk_widget_destroy, GTKWIDGETDESTROYPROC) \
 	GNOME_FUNC(gtk_button_get_type, GTKBUTTONGETTYPEPROC) \
 	GNOME_FUNC(gtk_button_set_label, GTKBUTTONSETLABELPROC) \
 	GNOME_FUNC(gtk_window_get_type, GTKWINDOWGETTYPEPROC) \
 	GNOME_FUNC(gtk_window_set_title, GTKWINDOWSETTITLEPROC) \
+	GNOME_FUNC(gtk_window_present_with_time, GTKWINDOWPRESENTWITHTIMEPROC) \
 	GNOME_FUNC(gtk_dialog_get_type, GTKDIALOGGETTYPEPROC) \
 	GNOME_FUNC(gtk_dialog_run, GTKDIALOGRUNPROC) \
 	GNOME_FUNC(gtk_dialog_get_widget_for_response, GTKDIALOGGETWIDGETFORRESPONSEPROC) \
 	GNOME_FUNC(gtk_message_dialog_new, GTKMESSAGEDIALOGNEWPROC)
 
 #define DYN_GDK_FUNCS \
+	GNOME_FUNC(gdk_set_allowed_backends, GDKSETALLOWEDBACKENDSPROC) \
 	GNOME_FUNC(gdk_display_open, GDKDISPLAYOPENPROC) \
 	GNOME_FUNC(gdk_display_get_default, GDKDISPLAYGETDEFAULTPROC) \
 	GNOME_FUNC(gdk_display_get_n_monitors, GDKDISPLAYGETNMONITORSPROC) \
 	GNOME_FUNC(gdk_display_get_monitor, GDKDISPLAYGETMONITORPROC) \
 	GNOME_FUNC(gdk_display_get_primary_monitor, GDKDISPLAYGETPRIMARYMONITORPROC) \
 	GNOME_FUNC(gdk_monitor_get_model, GDKMONITORGETMODELPROC) \
-	GNOME_FUNC(gdk_monitor_is_primary, GDKMONITORISPRIMARYPROC)
+	GNOME_FUNC(gdk_window_set_transient_for, GDKWINDOWSETTRANSIENTFORPROC) \
+	GNOME_FUNC(gdk_x11_display_get_type, GDKX11DISPLAYGETTYPEPROC) \
+	GNOME_FUNC(gdk_x11_window_get_type, GDKX11WINDOWGETTYPEPROC) \
+	GNOME_FUNC(gdk_x11_get_server_time, GDKX11GETSERVERTIMEPROC) \
+	GNOME_FUNC(gdk_x11_window_foreign_new_for_display, GDKX11WINDOWFOREIGNNEWFORDISPLAYPROC)
 
 struct GlibFunctions
 {

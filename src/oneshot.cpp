@@ -23,6 +23,9 @@
 #include <pwd.h>
 #ifdef __linux__
 #define OS_LINUX
+#define Font X11Font
+#include <SDL2/SDL_syswm.h>
+#undef Font
 #include "gnome-fun.h"
 #include "xdg-user-dirs.h"
 #elif defined(__APPLE__)
@@ -53,6 +56,7 @@ static std::string strFromWide(const wchar_t *from)
 struct linux_DialogData
 {
 	// Input
+	SDL_Window *parent;
 	int type;
 	const char *body;
 	const char *title;
@@ -63,9 +67,29 @@ struct linux_DialogData
 	bool result;
 };
 
+static gboolean linux_dialog_map(GtkWidget *widget, GdkEvent *event, gpointer data)
+{
+	GdkWindow *window = dynGtk.gtk_widget_get_window(widget);
+	if (window && GDK_IS_X11_WINDOW(window)) {
+		guint32 server_time = dynGdk.gdk_x11_get_server_time(window);
+		dynGtk.gtk_window_present_with_time(GTK_WINDOW(widget), server_time);
+	}
+	return 0;
+}
+
 static int linux_dialog(void *rawData)
 {
 	linux_DialogData *data = reinterpret_cast<linux_DialogData *>(rawData);
+
+	Window x11_window = 0;
+	SDL_SysWMinfo wmInfo;
+	SDL_VERSION(&wmInfo.version);
+	if (SDL_GetWindowWMInfo(data->parent, &wmInfo)) {
+		if (wmInfo.subsystem == SDL_SYSWM_X11)
+			x11_window = wmInfo.info.x11.window;
+	} else {
+		Debug() << "linux_dialog: No window manager info:" << SDL_GetError();
+	}
 
 	GtkMessageType gtktype;
 	GtkButtonsType gtkbuttons = GTK_BUTTONS_OK;
@@ -99,8 +123,26 @@ static int linux_dialog(void *rawData)
 			dynGtk.gtk_button_set_label(GTK_BUTTON(btnNo), data->btnNo);
 	}
 
+	dynGtk.gtk_widget_realize(dialog);
+
+	// Set the game window transient for dialog
+	GdkWindow *gdkParent = nullptr;
+	if (wmInfo.subsystem == SDL_SYSWM_X11 && x11_window != 0) {
+		GdkDisplay *gdkDisplay = dynGtk.gtk_widget_get_display(dialog);
+		if (GDK_IS_X11_DISPLAY(gdkDisplay)) {
+			gdkParent = dynGdk.gdk_x11_window_foreign_new_for_display(gdkDisplay, x11_window);
+			GdkWindow *gdkDialog = dynGtk.gtk_widget_get_window(dialog);
+			if (gdkParent && gdkDialog)
+				dynGdk.gdk_window_set_transient_for(gdkDialog, gdkParent);
+			g_signal_connect(dialog, "map-event", G_CALLBACK(linux_dialog_map), nullptr);
+		}
+	}
+
 	int result = dynGtk.gtk_dialog_run(GTK_DIALOG(dialog));
 	dynGtk.gtk_widget_destroy(dialog);
+
+	if (gdkParent)
+		dynGObject.g_object_unref(gdkParent);
 
 	data->result = (result == GTK_RESPONSE_OK || result == GTK_RESPONSE_YES);
 	dynGtk.gtk_main_quit();
@@ -287,8 +329,17 @@ Oneshot::Oneshot(RGSSThreadData &threadData) : threadData(threadData)
 #ifdef OS_LINUX
 	// Initialize Gtk for dialog and display stuff
 	if (dynGtk.gtk_init_check != nullptr) {
+		// Pick correct backends on different SDL video drivers
+		const char *sdlDriver = SDL_GetCurrentVideoDriver();
+		if (SDL_strcmp(sdlDriver, "x11") == 0)
+			dynGdk.gdk_set_allowed_backends("x11");
+		else if (SDL_strcmp(sdlDriver, "wayland") == 0)
+			dynGdk.gdk_set_allowed_backends("wayland,x11");
+
 		if (dynGtk.gtk_init_check(nullptr, nullptr))
 			p->gtkInit = true;
+		else
+		 	Debug() << "Unable to initialize Gtk";
 	}
 
 	// Get current Desktop Environment
@@ -439,7 +490,7 @@ bool Oneshot::msgbox(int type, const char *body, const char *title)
 
 #ifdef OS_LINUX
 	if (p->gtkInit) {
-		linux_DialogData data = {type, body, title, p->txtYes.c_str(), p->txtNo.c_str(), 0};
+		linux_DialogData data = {p->window, type, body, title, p->txtYes.c_str(), p->txtNo.c_str(), 0};
 		dynGlib.g_idle_add(linux_dialog, &data);
 		dynGtk.gtk_main();
 		return data.result;
