@@ -175,10 +175,6 @@ struct OneshotPrivate
 	SDL_Window *window;
 	SDL_mutex *windowMutex;
 
-#ifdef OS_LINUX
-	bool gtkInit;
-#endif
-
 	OneshotPrivate()
 		: allowExit(true),
 		  exiting(false),
@@ -191,12 +187,7 @@ struct OneshotPrivate
 	{
 		windowMutex = SDL_CreateMutex();
 		if (windowMutex == nullptr)
-			Debug () << "Unable to create window mutex:" << SDL_GetError();
-
-#ifdef OS_LINUX
-		gtkInit = false;
-		initGnomeFunctions();
-#endif
+			Debug() << "Unable to create window mutex:" << SDL_GetError();
 	}
 
 	~OneshotPrivate()
@@ -327,21 +318,6 @@ Oneshot::Oneshot(RGSSThreadData &threadData) : threadData(threadData)
 	Debug() << "Docs path    :" << p->docsPath;
 
 #ifdef OS_LINUX
-	// Initialize Gtk for dialog and display stuff
-	if (dynGtk.gtk_init_check != nullptr) {
-		// Pick correct backends on different SDL video drivers
-		const char *sdlDriver = SDL_GetCurrentVideoDriver();
-		if (SDL_strcmp(sdlDriver, "x11") == 0)
-			dynGdk.gdk_set_allowed_backends("x11");
-		else if (SDL_strcmp(sdlDriver, "wayland") == 0)
-			dynGdk.gdk_set_allowed_backends("wayland,x11");
-
-		if (dynGtk.gtk_init_check(nullptr, nullptr))
-			p->gtkInit = true;
-		else
-		 	Debug() << "Unable to initialize Gtk";
-	}
-
 	// Get current Desktop Environment
 	const char *currentDesktop = SDL_getenv("XDG_CURRENT_DESKTOP");
 	if (currentDesktop == nullptr || currentDesktop[0] == '\0') {
@@ -489,7 +465,7 @@ bool Oneshot::msgbox(int type, const char *body, const char *title)
 		title = "";
 
 #ifdef OS_LINUX
-	if (p->gtkInit) {
+	if (dynGtkIsInit) {
 		linux_DialogData data = {p->window, type, body, title, p->txtYes.c_str(), p->txtNo.c_str(), 0};
 		dynGlib.g_idle_add(linux_dialog, &data);
 		dynGtk.gtk_main();

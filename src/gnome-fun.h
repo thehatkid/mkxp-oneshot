@@ -401,6 +401,8 @@ extern struct GioFunctions dynGio;
 extern struct GtkFunctions dynGtk;
 extern struct GdkFunctions dynGdk;
 
+extern bool dynGtkIsInit;
+
 void initGlibFunctions();
 void initGObjectFunctions();
 void initGioFunctions();

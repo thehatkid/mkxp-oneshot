@@ -47,6 +47,11 @@
 
 #include "binding.h"
 
+#ifdef __linux__
+#include "gnome-fun.h"
+bool dynGtkIsInit = false;
+#endif
+
 #include "icon.png.xxd"
 
 #ifdef STEAM
@@ -332,6 +337,27 @@ int main(int argc, char *argv[])
 
 		return 0;
 	}
+
+#ifdef __linux__
+	/* Runtime load GNOME libraries */
+	initGnomeFunctions();
+
+	/* Initialize Gtk/Gdk for dialogs and display stuff */
+	if (dynGtk.gtk_init_check)
+	{
+		/* Pick correct backends for different SDL video drivers */
+		const char *sdlDriver = SDL_GetCurrentVideoDriver();
+		if (SDL_strcmp(sdlDriver, "x11") == 0)
+			dynGdk.gdk_set_allowed_backends("x11");
+		else if (SDL_strcmp(sdlDriver, "wayland") == 0)
+			dynGdk.gdk_set_allowed_backends("wayland,x11");
+
+		if (dynGtk.gtk_init_check(nullptr, nullptr))
+			dynGtkIsInit = true;
+		else
+		 	Debug() << "Unable to initialize Gtk";
+	}
+#endif // __linux__
 
 	SDL_Window *win;
 	Uint32 winFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_INPUT_FOCUS; //| SDL_WINDOW_ALLOW_HIGHDPI;
