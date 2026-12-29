@@ -1,6 +1,7 @@
 #include "debugwriter.h"
 #include "eventthread.h"
 #include "oneshot.h"
+#include "messagebox.h"
 #include "bitmap.h"
 #include "font.h"
 
@@ -23,14 +24,10 @@
 #include <pwd.h>
 #ifdef __linux__
 #define OS_LINUX
-#define Font X11Font
-#include <SDL2/SDL_syswm.h>
-#undef Font
 #include "gnome-fun.h"
 #include "xdg-user-dirs.h"
 #elif defined(__APPLE__)
 #define OS_OSX
-#include <dispatch/dispatch.h>
 #endif
 #else
 #error "Unsupported platform"
@@ -52,103 +49,6 @@ static std::string strFromWide(const wchar_t *from)
 	return result;
 }
 #endif // OS_W32
-#ifdef OS_LINUX
-struct linux_DialogData
-{
-	// Input
-	SDL_Window *parent;
-	int type;
-	const char *body;
-	const char *title;
-	const char *btnYes;
-	const char *btnNo;
-
-	// Output
-	bool result;
-};
-
-static gboolean linux_dialog_map(GtkWidget *widget, GdkEvent *event, gpointer data)
-{
-	GdkWindow *window = dynGtk.gtk_widget_get_window(widget);
-	if (window && GDK_IS_X11_WINDOW(window)) {
-		guint32 server_time = dynGdk.gdk_x11_get_server_time(window);
-		dynGtk.gtk_window_present_with_time(GTK_WINDOW(widget), server_time);
-	}
-	return 0;
-}
-
-static int linux_dialog(void *rawData)
-{
-	linux_DialogData *data = reinterpret_cast<linux_DialogData *>(rawData);
-
-	Window x11_window = 0;
-	SDL_SysWMinfo wmInfo;
-	SDL_VERSION(&wmInfo.version);
-	if (SDL_GetWindowWMInfo(data->parent, &wmInfo)) {
-		if (wmInfo.subsystem == SDL_SYSWM_X11)
-			x11_window = wmInfo.info.x11.window;
-	} else {
-		Debug() << "linux_dialog: No window manager info:" << SDL_GetError();
-	}
-
-	GtkMessageType gtktype;
-	GtkButtonsType gtkbuttons = GTK_BUTTONS_OK;
-	switch (data->type)
-	{
-		case Oneshot::MSG_INFO:
-		default:
-			gtktype = GTK_MESSAGE_INFO;
-			break;
-		case Oneshot::MSG_YESNO:
-			gtktype = GTK_MESSAGE_QUESTION;
-			gtkbuttons = GTK_BUTTONS_YES_NO;
-			break;
-		case Oneshot::MSG_WARN:
-			gtktype = GTK_MESSAGE_WARNING;
-			break;
-		case Oneshot::MSG_ERR:
-			gtktype = GTK_MESSAGE_ERROR;
-			break;
-	}
-
-	GtkWidget *dialog = dynGtk.gtk_message_dialog_new(NULL, GTK_DIALOG_MODAL, gtktype, gtkbuttons, "%s", data->body);
-	dynGtk.gtk_window_set_title(GTK_WINDOW(dialog), data->title);
-
-	if (gtkbuttons == GTK_BUTTONS_YES_NO) {
-		GtkWidget *btnYes = dynGtk.gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog), GTK_RESPONSE_YES);
-		GtkWidget *btnNo = dynGtk.gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog), GTK_RESPONSE_NO);
-		if (btnYes)
-			dynGtk.gtk_button_set_label(GTK_BUTTON(btnYes), data->btnYes);
-		if (btnNo)
-			dynGtk.gtk_button_set_label(GTK_BUTTON(btnNo), data->btnNo);
-	}
-
-	dynGtk.gtk_widget_realize(dialog);
-
-	// Set the game window transient for dialog
-	GdkWindow *gdkParent = nullptr;
-	if (wmInfo.subsystem == SDL_SYSWM_X11 && x11_window != 0) {
-		GdkDisplay *gdkDisplay = dynGtk.gtk_widget_get_display(dialog);
-		if (GDK_IS_X11_DISPLAY(gdkDisplay)) {
-			gdkParent = dynGdk.gdk_x11_window_foreign_new_for_display(gdkDisplay, x11_window);
-			GdkWindow *gdkDialog = dynGtk.gtk_widget_get_window(dialog);
-			if (gdkParent && gdkDialog)
-				dynGdk.gdk_window_set_transient_for(gdkDialog, gdkParent);
-			g_signal_connect(dialog, "map-event", G_CALLBACK(linux_dialog_map), nullptr);
-		}
-	}
-
-	int result = dynGtk.gtk_dialog_run(GTK_DIALOG(dialog));
-	dynGtk.gtk_widget_destroy(dialog);
-
-	if (gdkParent)
-		dynGObject.g_object_unref(gdkParent);
-
-	data->result = (result == GTK_RESPONSE_OK || result == GTK_RESPONSE_YES);
-	dynGtk.gtk_main_quit();
-	return 0;
-}
-#endif // OS_LINUX
 
 struct OneshotPrivate
 {
@@ -461,75 +361,29 @@ void Oneshot::resetObscured()
 
 bool Oneshot::msgbox(int type, const char *body, const char *title)
 {
-	if (!title)
-		title = "";
-
-#ifdef OS_LINUX
-	if (dynGtkIsInit) {
-		linux_DialogData data = {p->window, type, body, title, p->txtYes.c_str(), p->txtNo.c_str(), 0};
-		dynGlib.g_idle_add(linux_dialog, &data);
-		dynGtk.gtk_main();
-		return data.result;
-	}
-#endif
-
-	// Button data
-	static const SDL_MessageBoxButtonData buttonOk = {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "OK"};
-	static const SDL_MessageBoxButtonData buttonsOk[] = {buttonOk};
-	SDL_MessageBoxButtonData buttonYes = {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, p->txtYes.c_str()};
-	SDL_MessageBoxButtonData buttonNo = {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, p->txtNo.c_str()};
-	SDL_MessageBoxButtonData buttonsYesNo[] = {buttonNo, buttonYes};
-
-	// Message box data
-	SDL_MessageBoxData data;
-	data.window = NULL; // p->window;
-	data.colorScheme = 0;
-	data.title = title;
-	data.message = body;
-
-	switch (type)
-	{
-		case MSG_INFO:
-		case MSG_YESNO:
-		default:
-			data.flags = SDL_MESSAGEBOX_INFORMATION;
-			break;
-		case MSG_WARN:
-			data.flags = SDL_MESSAGEBOX_WARNING;
-			break;
-		case MSG_ERR:
-			data.flags = SDL_MESSAGEBOX_WARNING;
-			break;
-	}
-
-	switch (type)
-	{
-		case MSG_INFO:
-		case MSG_WARN:
-		case MSG_ERR:
-		default:
-			data.numbuttons = 1;
-			data.buttons = buttonsOk;
-			break;
-		case MSG_YESNO:
-			data.numbuttons = 2;
-			data.buttons = buttonsYesNo;
-			break;
-	}
-
-	int button;
-#ifdef OS_OSX
-	int *btn = &button;
-	// Message boxes and UI changes must be performed from the main thread on macOS Mojave and above.
-	// This block ensures the message box will show from the main thread.
-	dispatch_sync(dispatch_get_main_queue(), ^{
-		SDL_ShowMessageBox(&data, btn);
-	});
+	if (!title || title[0] == '\0')
+#ifdef OS_W32
+		// Prevent ComCtl32 from placing the filename in the title
+		title = " ";
 #else
-	SDL_ShowMessageBox(&data, &button);
+		title = "";
 #endif
 
-	return button ? true : false;
+	const DialogBoxData data { type, body, title, p->txtYes.c_str(), p->txtNo.c_str() };
+
+	int response = shState->eThread().showDialogBox(data);
+
+	bool positive;
+#ifdef OS_LINUX
+	positive = (
+		response == GTK_RESPONSE_OK ||
+		response == GTK_RESPONSE_YES ||
+		response > 0
+	);
+#else
+	positive = (response > 0) ? true : false;
+#endif
+	return positive;
 }
 
 std::string Oneshot::textinput(const char* prompt, int char_limit, const char* fontName)

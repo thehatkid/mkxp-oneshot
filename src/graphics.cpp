@@ -1080,27 +1080,45 @@ void Graphics::repaintWait(const AtomicFlag &exitCond, bool checkReset)
 	if (exitCond)
 		return;
 
-	/* Repaint the screen with the last good frame we drew */
-	TEXFBO &lastFrame = p->screen.getPP().frontBuffer();
-	GLMeta::blitBeginScreen(p->winSize);
-	GLMeta::blitSource(lastFrame);
-
-	while (!exitCond)
+	if (SDL_GL_GetCurrentContext())
 	{
-		shState->checkShutdown();
+		/* Repaint the screen with the last good frame we drew */
+		TEXFBO &lastFrame = p->screen.getPP().frontBuffer();
+		GLMeta::blitBeginScreen(p->winSize);
+		GLMeta::blitSource(lastFrame);
 
-		if (checkReset)
-			shState->checkReset();
+		while (!exitCond)
+		{
+			shState->checkShutdown();
 
-		FBO::clear();
-		p->metaBlitBufferFlippedScaled();
-		SDL_GL_SwapWindow(p->threadData->window);
-		p->fpsLimiter.delay();
+			if (checkReset)
+				shState->checkReset();
 
-		p->threadData->ethread->notifyFrame();
+			FBO::clear();
+			p->metaBlitBufferFlippedScaled();
+			SDL_GL_SwapWindow(p->threadData->window);
+			p->fpsLimiter.delay();
+
+			p->threadData->ethread->notifyFrame();
+		}
+
+		GLMeta::blitEnd();
 	}
+	else
+	{
+		/* Called from the other thread so we do not repaint the screen */
+		while (!exitCond)
+		{
+			shState->checkShutdown();
 
-	GLMeta::blitEnd();
+			if (checkReset)
+				shState->checkReset();
+
+			p->fpsLimiter.delay();
+
+			p->threadData->ethread->notifyFrame();
+		}
+	}
 }
 
 void Graphics::addDisposable(Disposable *d)

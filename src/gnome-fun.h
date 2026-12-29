@@ -280,11 +280,14 @@ typedef void (*GTKINITPROC)(int *argc, char ***argv);
 typedef gboolean (*GTKINITCHECKPROC)(int *argc, char ***argv);
 typedef void (*GTKMAINPROC)(void);
 typedef void (*GTKMAINQUITPROC)(void);
+typedef gboolean (*GTKMAINITERATIONDOPROC)(gboolean blocking);
+typedef gboolean (*GTKEVENTSPENDINGPROC)(void);
 typedef GType (*GTKWIDGETGETTYPEPROC)(void);
 typedef GdkDisplay *(*GTKWIDGETGETDISPLAYPROC)(GtkWidget *widget);
 typedef GdkWindow *(*GTKWIDGETGETWINDOWPROC)(GtkWidget *widget);
 typedef void (*GTKWIDGETREALIZEPROC)(GtkWidget *widget);
 typedef void (*GTKWIDGETDESTROYPROC)(GtkWidget *widget);
+typedef void (*GTKWIDGETSHOWALLPROC)(GtkWidget *widget);
 typedef GType (*GTKBUTTONGETTYPEPROC)(void);
 typedef void (*GTKBUTTONSETLABELPROC)(GtkButton *button, const gchar *label);
 typedef GType (*GTKWINDOWGETTYPEPROC)(void);
@@ -339,11 +342,14 @@ typedef GdkWindow *(*GDKX11WINDOWFOREIGNNEWFORDISPLAYPROC)(GdkDisplay *display, 
 	GNOME_FUNC(gtk_init_check, GTKINITCHECKPROC) \
 	GNOME_FUNC(gtk_main, GTKMAINPROC) \
 	GNOME_FUNC(gtk_main_quit, GTKMAINQUITPROC) \
+	GNOME_FUNC(gtk_main_iteration_do, GTKMAINITERATIONDOPROC) \
+	GNOME_FUNC(gtk_events_pending, GTKEVENTSPENDINGPROC) \
 	GNOME_FUNC(gtk_widget_get_type, GTKWIDGETGETTYPEPROC) \
 	GNOME_FUNC(gtk_widget_get_display, GTKWIDGETGETDISPLAYPROC) \
 	GNOME_FUNC(gtk_widget_get_window, GTKWIDGETGETWINDOWPROC) \
 	GNOME_FUNC(gtk_widget_realize, GTKWIDGETREALIZEPROC) \
 	GNOME_FUNC(gtk_widget_destroy, GTKWIDGETDESTROYPROC) \
+	GNOME_FUNC(gtk_widget_show_all, GTKWIDGETSHOWALLPROC) \
 	GNOME_FUNC(gtk_button_get_type, GTKBUTTONGETTYPEPROC) \
 	GNOME_FUNC(gtk_button_set_label, GTKBUTTONSETLABELPROC) \
 	GNOME_FUNC(gtk_window_get_type, GTKWINDOWGETTYPEPROC) \

@@ -35,16 +35,14 @@
 #include "sharedstate.h"
 #include "graphics.h"
 #include "settingsmenu.h"
-#include "al-util.h"
 #include "debugwriter.h"
 
 #include "oneshot.h"
+#include "messagebox.h"
 
 #include <string.h>
 
 #include <map>
-
-#include <iostream>
 
 typedef void (ALC_APIENTRY *LPALCDEVICEPAUSESOFT) (ALCdevice *device);
 typedef void (ALC_APIENTRY *LPALCDEVICERESUMESOFT) (ALCdevice *device);
@@ -81,12 +79,19 @@ EventThread::JoyState EventThread::joyState;
 EventThread::MouseState EventThread::mouseState;
 EventThread::TouchState EventThread::touchState;
 
+struct DialogBoxRequest
+{
+	int response;
+	const DialogBoxData &data;
+};
+
 /* User event codes */
 enum
 {
 	REQUEST_SETFULLSCREEN = 0,
 	REQUEST_WINRESIZE,
 	REQUEST_MESSAGEBOX,
+	REQUEST_DIALOGBOX,
 	REQUEST_SETCURSORVISIBLE,
 
 	UPDATE_FPS,
@@ -487,6 +492,14 @@ void EventThread::process(RGSSThreadData &rtData)
 				msgBoxDone.set();
 				break;
 
+			case REQUEST_DIALOGBOX :
+			{
+				DialogBoxRequest *req = reinterpret_cast<DialogBoxRequest *>(event.user.data1);
+				req->response = MKXPMessageBox::dialog(win, req->data);
+				msgBoxDone.set();
+				break;
+			}
+
 			case REQUEST_SETCURSORVISIBLE :
 				showCursor = event.user.code;
 				updateCursorState(cursorInWindow, gameScreen);
@@ -681,6 +694,25 @@ void EventThread::showMessageBox(const char *body, int flags)
 	shState->graphics().repaintWait(msgBoxDone);
 	/* Prevent endless loops */
 	resetInputStates();
+}
+
+int EventThread::showDialogBox(const DialogBoxData &data)
+{
+	msgBoxDone.clear();
+
+	DialogBoxRequest req { 0, data };
+
+	SDL_Event event;
+	event.user.data1 = &req;
+	event.user.type = usrIdStart + REQUEST_DIALOGBOX;
+	SDL_PushEvent(&event);
+
+	/* Keep repainting screen while box is open */
+	shState->graphics().repaintWait(msgBoxDone);
+	/* Prevent endless loops */
+	resetInputStates();
+
+	return req.response;
 }
 
 bool EventThread::getFullscreen() const

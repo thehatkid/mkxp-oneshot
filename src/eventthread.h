@@ -40,6 +40,7 @@
 #include <stdint.h>
 
 struct RGSSThreadData;
+struct DialogBoxData;
 //typedef struct ALCdevice_struct ALCdevice;
 struct SDL_Window;
 union SDL_Event;
@@ -104,6 +105,7 @@ public:
 	bool getShowCursor() const;
 
 	void showMessageBox(const char *body, int flags = 0);
+	int showDialogBox(const DialogBoxData &data);
 
 	/* RGSS thread calls this once per frame */
 	void notifyFrame();

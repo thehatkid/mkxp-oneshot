@@ -35,6 +35,7 @@ src_files = files(
     'filesystem.cpp',
     'keybindings.cpp',
     'settingsmenu.cpp',
+    'messagebox.cpp',
     'rgssad.cpp',
     'gl-fun.cpp',
     'gl-meta.cpp',
