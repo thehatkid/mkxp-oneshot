@@ -119,6 +119,7 @@ typedef enum
 
 #ifndef __GIO_TYPES_H__
 typedef struct _GSettings GSettings;
+typedef struct _GSettingsBackend GSettingsBackend;
 typedef struct _GCancellable GCancellable;
 typedef struct _GDBusConnection GDBusConnection;
 #endif // __GIO_TYPES_H__
@@ -267,8 +268,12 @@ typedef gulong (*GSIGNALCONNECTDATAPROC)(gpointer instance, const gchar *detaile
 
 /* Gio prototypes */
 typedef GSettings *(*GSETTINGSNEWPROC)(const gchar *schema_id);
-typedef void *(*GSETTINGSSYNCPROC)(void);
+typedef GSettings *(*GSETTINGSNEWFULLPROC)(GSettingsSchema *schema, GSettingsBackend *backend, const gchar *path);
+typedef void (*GSETTINGSSYNCPROC)(void);
+typedef void (*GSETTINGSSCHEMAUNREFPROC)(GSettingsSchema *schema);
+typedef void (*GSETTINGSSCHEMASOURCEUNREFPROC)(GSettingsSchemaSource *source);
 typedef GSettingsSchemaSource *(*GSETTINGSSCHEMASOURCEGETDEFAULTPROC)(void);
+typedef GSettingsSchemaSource *(*GSETTINGSSCHEMASOURCENEWFROMDIRECTORYPROC)(const gchar *directory, GSettingsSchemaSource *parent, gboolean trusted, GError **error);
 typedef GSettingsSchema *(*GSETTINGSSCHEMASOURCELOOKUPPROC)(GSettingsSchemaSource *source, const gchar *schema_id, gboolean recursive);
 typedef gchar *(*GSETTINGSGETSTRINGPROC)(GSettings *settings, const gchar *key);
 typedef gboolean (*GSETTINGSSETSTRINGPROC)(GSettings *settings, const gchar *key, const gchar *value);
@@ -329,8 +334,12 @@ typedef GdkWindow *(*GDKX11WINDOWFOREIGNNEWFORDISPLAYPROC)(GdkDisplay *display, 
 
 #define DYN_GIO_FUNCS \
 	GNOME_FUNC(g_settings_new, GSETTINGSNEWPROC) \
+	GNOME_FUNC(g_settings_new_full, GSETTINGSNEWFULLPROC) \
 	GNOME_FUNC(g_settings_sync, GSETTINGSSYNCPROC) \
+	GNOME_FUNC(g_settings_schema_unref, GSETTINGSSCHEMAUNREFPROC) \
+	GNOME_FUNC(g_settings_schema_source_unref, GSETTINGSSCHEMASOURCEUNREFPROC) \
 	GNOME_FUNC(g_settings_schema_source_get_default, GSETTINGSSCHEMASOURCEGETDEFAULTPROC) \
+	GNOME_FUNC(g_settings_schema_source_new_from_directory, GSETTINGSSCHEMASOURCENEWFROMDIRECTORYPROC) \
 	GNOME_FUNC(g_settings_schema_source_lookup, GSETTINGSSCHEMASOURCELOOKUPPROC) \
 	GNOME_FUNC(g_settings_get_string, GSETTINGSGETSTRINGPROC) \
 	GNOME_FUNC(g_settings_set_string, GSETTINGSSETSTRINGPROC) \

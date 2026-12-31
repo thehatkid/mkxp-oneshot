@@ -9,6 +9,7 @@
 
 #include "debugwriter.h"
 #include "binding-util.h"
+#include "platform.h"
 #include "filesystem.h"
 #include "sharedstate.h"
 #include "config.h"
@@ -81,17 +82,43 @@
 			dynXfconf.xfconf_shutdown();
 	}
 
-	bool tryGetGSettings(const char* schema_id, GSettings** outSetting) {
-		GSettingsSchemaSource* schemaSource = dynGio.g_settings_schema_source_get_default();
-		if (schemaSource == NULL) {
+	bool tryGetGSettings(const char *schema_id, GSettings **outSetting) {
+		GSettingsSchemaSource *defaultSource = dynGio.g_settings_schema_source_get_default();
+		if (!defaultSource)
 			return false;
+
+		GSettingsSchemaSource *customSource = nullptr;
+		GSettingsSchemaSource *activeSource = defaultSource;
+
+		if (MKXPPlatform::isPressureVessel()) {
+			// Search across the host's schemas first
+			const char *host_dirs[] = {
+				"/run/host/usr/share/glib-2.0/schemas",
+				"/run/host/usr/local/share/glib-2.0/schemas"
+			};
+			for (const char *dir : host_dirs)
+			{
+				GSettingsSchemaSource *next = dynGio.g_settings_schema_source_new_from_directory(
+					dir, activeSource, 1, nullptr
+				);
+				if (next) {
+					if (customSource)
+						dynGio.g_settings_schema_source_unref(customSource);
+					customSource = next;
+					activeSource = next;
+				}
+			}
 		}
-		GSettingsSchema* schema = dynGio.g_settings_schema_source_lookup(schemaSource, schema_id, true);
-		if (schema == NULL) {
+
+		GSettingsSchema *schema = dynGio.g_settings_schema_source_lookup(activeSource, schema_id, 1);
+		if (customSource)
+			dynGio.g_settings_schema_source_unref(customSource);
+		if (!schema)
 			return false;
-		}
-		*outSetting = dynGio.g_settings_new(schema_id);
-		return true;
+
+		*outSetting = dynGio.g_settings_new_full(schema, nullptr, nullptr);
+		dynGio.g_settings_schema_unref(schema);
+		return (*outSetting != nullptr);
 	}
 
 	void desktopEnvironmentInit()
@@ -656,6 +683,8 @@ void wallpaperBindingInit()
 void wallpaperBindingTerminate()
 {
 	// Clean up.
+	if (bgsetting)
+		dynGObject.g_object_unref(bgsetting);
 	xfconfLibraryShutdown();
 }
 #endif
