@@ -30,6 +30,7 @@ endif
 src_files = files(
     'main.cpp',
     'config.cpp',
+    'platform.cpp',
     'sharedstate.cpp',
     'eventthread.cpp',
     'filesystem.cpp',
