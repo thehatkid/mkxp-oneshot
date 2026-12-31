@@ -191,6 +191,7 @@ static int dialog_gtk(SDL_Window *window, const DialogBoxData &data)
 	dynGtk.gtk_window_set_title(GTK_WINDOW(dialog), data.title);
 
 	if (buttons == GTK_BUTTONS_YES_NO) {
+		dynGtk.gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_YES);
 		GtkWidget *btnYes = dynGtk.gtk_dialog_get_widget_for_response(
 			GTK_DIALOG(dialog), GTK_RESPONSE_YES
 		);

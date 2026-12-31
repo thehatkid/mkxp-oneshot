@@ -300,6 +300,7 @@ typedef void (*GTKWINDOWSETTITLEPROC)(GtkWindow *window, const gchar *title);
 typedef void (*GTKWINDOWPRESENTWITHTIMEPROC)(GtkWindow *window, guint32 timestamp);
 typedef GType (*GTKDIALOGGETTYPEPROC)(void);
 typedef gint (*GTKDIALOGRUNPROC)(GtkDialog *dialog);
+typedef void (*GTKDIALOGSETDEFAULTRESPONSEPROC)(GtkDialog *dialog, gint response_id);
 typedef GtkWidget *(*GTKDIALOGGETWIDGETFORRESPONSEPROC)(GtkDialog *dialog, gint response_id);
 typedef GtkWidget *(*GTKMESSAGEDIALOGNEWPROC)(GtkWindow *parent, GtkDialogFlags flags, GtkMessageType type, GtkButtonsType buttons, const gchar *message_format, ...);
 
@@ -366,6 +367,7 @@ typedef GdkWindow *(*GDKX11WINDOWFOREIGNNEWFORDISPLAYPROC)(GdkDisplay *display, 
 	GNOME_FUNC(gtk_window_present_with_time, GTKWINDOWPRESENTWITHTIMEPROC) \
 	GNOME_FUNC(gtk_dialog_get_type, GTKDIALOGGETTYPEPROC) \
 	GNOME_FUNC(gtk_dialog_run, GTKDIALOGRUNPROC) \
+	GNOME_FUNC(gtk_dialog_set_default_response, GTKDIALOGSETDEFAULTRESPONSEPROC) \
 	GNOME_FUNC(gtk_dialog_get_widget_for_response, GTKDIALOGGETWIDGETFORRESPONSEPROC) \
 	GNOME_FUNC(gtk_message_dialog_new, GTKMESSAGEDIALOGNEWPROC)
 
