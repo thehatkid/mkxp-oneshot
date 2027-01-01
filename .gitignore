@@ -3,6 +3,9 @@ build/
 build-*/
 prefix/
 prefix-*/
+/subprojects/*
+!/subprojects/*.wrap
+!/subprojects/packagefiles/
 /linux/downloads/
 /linux/build-*/
 /linux-*/
