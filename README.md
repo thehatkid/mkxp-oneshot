@@ -8,51 +8,15 @@ Thanks to [hunternet93](https://github.com/hunternet93) for starting the reimple
 >
 > It is licensed under the GNU General Public License v2+.
 
-*OneShot* also makes use of [steamshim](https://hg.icculus.org/icculus/steamshim/) for GPL compliance while making use of Steamworks features. See LICENSE.steamshim.txt for details.
+*OneShot* also makes use of [steamshim](https://github.com/icculus/steamshim) for GPL compliance while making use of Steamworks features.
+See [LICENSE.steamshim.txt](LICENSE.steamshim.txt) for details.
 
-## Building (Supported on Windows, Ubuntu Linux, in progress on macOS)
+## Building
 
-Preface: This only supports Visual Studio on Windows and Xcode on macOS. Ubuntu should work with either GCC or clang. You can probably compile with other platforms/setups, but beware.
+- For Windows builds, see [docs/build-for-windows-msys.md](docs/build-for-windows-msys.md).
+- For Linux builds, see [docs/build-for-linux.md](docs/build-for-linux.md).
 
-With Python 3 and pip installed, install Conan via `pip3 install conan`. Afterwards, add the necessary package repositories by adding running the following commands:
-
-```sh
-conan remote add eliza https://rkevin.jfrog.io/artifactory/api/conan/eliza
-conan remote add bincrafters https://bincrafters.jfrog.io/artifactory/api/conan/public-conan
-conan config set general.revisions_enabled=1
-setx CONAN_USE_ALWAYS_SHORT_PATHS 1 (windows only)
-```
-
-Prepare to build *OneShot* by installing the necessary dependencies with Conan.
-
-```sh
-cd mkxp-oneshot
-mkdir build
-cd build
-conan install .. --build=missing
-```
-
-Hopefully, this should complete without error. It may take quite a while to build all of the dependencies.
-
-On Ubuntu, make sure you install the necessary dependencies before building *OneShot* proper:
-
-```sh
-sudo apt install libgtk2.0-dev libxfconf-0-dev
-```
-
-Finally, you can build the project by running the following:
-
-```sh
-conan build ..
-```
-
-On Linux, you likely want to generate an AppImage. Please refer to how to build the Journal app below, as this is a prerequisite for building the AppImage. Afterwards, you may run the command, from the root directory of the repository:
-
-```sh
-./make-appimage.sh . build /path/to/game/files /path/to/journal/_______ /some/path/OneShot.AppImage`
-```
-
-Requires [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) and [AppImageTool](https://github.com/AppImage/AppImageKit) in your `PATH`.
+macOS is WIP for now...
 
 ## Building the Journal app on Unix systems
 
